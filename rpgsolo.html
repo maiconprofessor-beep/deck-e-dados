@@ -177,6 +177,19 @@ const AVENTURAS = [
     atributos: "Habilidade, Energia e Sorte, com uma poção de duas doses",
     chaveLocal: "minas.progresso",
     capa: { tipo: "mina", rocha: ["#2a0f0c", "#5a1d14"], brilho: "#f2e7c9", fungo: "#efe9da" }
+  },
+  {
+    id: "saga-de-tempos",
+    titulo: "A Saga de Tempos",
+    autor: "Maicon Kuzer",
+    url: "/rpgsolo/saga-de-tempos/index.html",
+    genero: "Fantasia sombria",
+    resumo: "Você desperta nos Campos Limpos ao lado de um pergaminho e de uma pedra com uma ampulheta entalhada. O profeta cego Fendrick chama você a Santo Infante: crianças iluminadas estão sumindo, e sacerdotes negros querem despertar Daimon, o primeiro demônio do oitavo círculo. Escolha sua classe, explore a cidade e mude o destino.",
+    // Este jogo tem formato próprio (cenas com imagens, música e mapas), então os dados abaixo substituem as seções.
+    fatos: [["Formato","Cenas com arte e música"],["Classes","3"],["Duração","40 a 60 min"],["Dificuldade","Média"]],
+    chaveLocal: "sagaDeTempos_v1",
+    ler: j => j&&j.cls&&j.cena&&j.cena!=="gloin" ? {texto:`${j.lugar||"Em andamento"} · Vida ${j.v}/${j.vm}`, quando:j.salvo_em?Date.parse(j.salvo_em):0} : null,
+    capa: { tipo: "imagem", src: "/rpgsolo/saga-de-tempos/assets/campos.jpg", foco: 0.62 }
   }
 ];
 /* ===================================================================== */
@@ -188,6 +201,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const progresso={}; // id -> {sec, ene, quando}
 
 function lerLocal(a){
+  if(a.ler){ try{ return a.ler(JSON.parse(localStorage.getItem(a.chaveLocal)||'null')); }catch(e){ return null; } }
   try{
     const j=JSON.parse(localStorage.getItem(a.chaveLocal)||'null');
     if(j&&!j.fim&&j.S&&j.S.phase==='play'&&j.S.char&&!j.S.dead) return {sec:j.S.sec,ene:j.S.char.ene,quando:j.salvo_em?Date.parse(j.salvo_em):0};
@@ -205,7 +219,7 @@ function render(){
   $('#shelf').innerHTML=AVENTURAS.map(a=>{
     const p=progresso[a.id];
     const status=p
-      ? `<span class="chip going">Em andamento</span><span>Seção ${esc(p.sec)} · Energia ${esc(p.ene)}${p.quando?` · jogado ${quandoTexto(p.quando)}`:''}</span>`
+      ? `<span class="chip going">Em andamento</span><span>${p.texto?esc(p.texto):`Seção ${esc(p.sec)} · Energia ${esc(p.ene)}`}${p.quando?` · jogado ${quandoTexto(p.quando)}`:''}</span>`
       : `<span class="chip new">Não iniciada</span>`;
     return `<article class="book">
       <a class="cover" href="${esc(a.url)}" aria-label="Jogar ${esc(a.titulo)}">
@@ -219,10 +233,7 @@ function render(){
         ${a.autor?`<p class="byline">Escrito por <b>${esc(a.autor)}</b></p>`:''}
         <p>${esc(a.resumo)}</p>
         <dl class="facts">
-          <div class="fact"><dt>Seções</dt><dd>${a.secoes}</dd></div>
-          <div class="fact"><dt>Finais</dt><dd>${a.finais}</dd></div>
-          <div class="fact"><dt>Duração</dt><dd>${esc(a.duracao)}</dd></div>
-          <div class="fact"><dt>Dificuldade</dt><dd>${esc(a.dificuldade)}</dd></div>
+          ${(a.fatos||[["Seções",a.secoes],["Finais",a.finais],["Duração",a.duracao],["Dificuldade",a.dificuldade]]).map(([k,v])=>`<div class="fact"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}
         </dl>
         <p class="status">${status}</p>
         <div class="actions">
@@ -241,6 +252,7 @@ function desenharCapas(){
     const r=cv.getBoundingClientRect(), dpr=Math.min(2,window.devicePixelRatio||1);
     const W=cv.width=Math.max(1,Math.round(r.width*dpr)), H=cv.height=Math.max(1,Math.round(r.height*dpr));
     const g=cv.getContext('2d'), c=a.capa;
+    if(c.tipo==='imagem'){ capaImagem(g,W,H,c); return; }
     if(c.tipo==='farol'){ capaFarol(g,W,H,dpr,c); return; }
     if(c.tipo==='mina'){ capaMina(g,W,H,dpr,c); return; }
     let seed=7; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
@@ -265,6 +277,19 @@ function desenharCapas(){
     const fog=g.createLinearGradient(0,H*.7,0,H); fog.addColorStop(0,'rgba(169,186,181,0)'); fog.addColorStop(1,'rgba(169,186,181,.18)'); g.fillStyle=fog; g.fillRect(0,H*.7,W,H*.3);
     const vig=g.createLinearGradient(0,0,0,H*.35); vig.addColorStop(0,'rgba(0,0,0,.55)'); vig.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=vig; g.fillRect(0,0,W,H*.35);
   });
+}
+
+/* Capa a partir de uma imagem: recorta para preencher a capa e escurece o topo para o título. */
+const imgCache={};
+function capaImagem(g,W,H,c){
+  g.fillStyle='#120d08'; g.fillRect(0,0,W,H);
+  let im=imgCache[c.src];
+  if(!im){ im=imgCache[c.src]=new Image(); im.onload=desenharCapas; im.src=c.src; return; }
+  if(!im.complete||!im.naturalWidth) return;
+  const s=Math.max(W/im.naturalWidth,H/im.naturalHeight), w=im.naturalWidth*s, h=im.naturalHeight*s;
+  g.drawImage(im,(W-w)*(c.foco??.5),(H-h)/2,w,h);
+  const vig=g.createLinearGradient(0,0,0,H*.45); vig.addColorStop(0,'rgba(0,0,0,.75)'); vig.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=vig; g.fillRect(0,0,W,H*.45);
+  const bot=g.createLinearGradient(0,H*.7,0,H); bot.addColorStop(0,'rgba(0,0,0,0)'); bot.addColorStop(1,'rgba(0,0,0,.6)'); g.fillStyle=bot; g.fillRect(0,H*.7,W,H*.3);
 }
 
 function capaMina(g,W,H,dpr,c){
@@ -332,6 +357,8 @@ async function conta(){
     el.innerHTML='Jogando como <b></b>'; el.querySelector('b').textContent=nome||session.user.email||'você';
     const {data:rows}=await sb.from('rpgsolo_saves').select('aventura,estado,atualizado_em').eq('user_id',session.user.id);
     (rows||[]).forEach(r=>{
+      const av=AVENTURAS.find(x=>x.id===r.aventura);
+      if(av&&av.ler){ const p=r.estado&&!r.estado.fim?av.ler(r.estado.S):null; if(p&&(!progresso[r.aventura]||p.quando>=progresso[r.aventura].quando)) progresso[r.aventura]=p; return; }
       const j=r.estado; if(!(j&&!j.fim&&j.S&&j.S.phase==='play'&&j.S.char&&!j.S.dead)) return;
       const q=j.salvo_em?Date.parse(j.salvo_em):Date.parse(r.atualizado_em)||0;
       if(!progresso[r.aventura]||q>=progresso[r.aventura].quando) progresso[r.aventura]={sec:j.S.sec,ene:j.S.char.ene,quando:q};
