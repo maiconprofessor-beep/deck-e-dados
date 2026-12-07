@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Saga de Tempos · RPG Solo · Deck e Dados</title>
+<meta name="description" content="A Saga de Tempos: aventura de fantasia de Maicon Kuzer. Escolha sua classe, role os dados e impeça o despertar de Daimon. Jogue grátis no navegador.">
+<link rel="icon" href="/logo-icon.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: narrador de fantasia sombria, frases curtas e solenes, autor Maicon Kuzer
+   IDEA: a ampulheta — o tempo que escorre e pode voltar; morrer vira a areia ao contrário
+   PICTURE: as artes do autor (campo, casa em chamas, mapa de Santo Infante) sobre o castelo ao fundo
+   COLOUR and TYPE: noite #0c0a08, pergaminho #f3e6c4, ouro #e0b15a, sangue #b3362b; Cinzel nos títulos, EB Garamond no texto
+   LAYOUT: barra do herói no topo, cena numa coluna de pergaminho escuro, escolhas embaixo */
+:root{--night:#0c0a08;--ink:#f3e6c4;--mut:#c9b78f;--gold:#e0b15a;--blood:#d0493b;--ok:#7fc46a;--panel:rgba(14,10,6,.86);--line:rgba(224,177,90,.35)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--night);color:var(--ink);font:20px/1.6 "EB Garamond",Georgia,serif;overflow-x:clip;min-height:100vh}
+.bg{position:fixed;inset:0;background:url(assets/fundo.jpg) center/cover;z-index:-2}
+.bg::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(8,6,4,.55),rgba(8,6,4,.88))}
+button{font:inherit;color:inherit}
+.hud{position:sticky;top:0;z-index:20;background:rgba(10,7,4,.92);border-bottom:1px solid var(--line);padding:8px max(3vw,12px);display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:16px}
+.hud .who{font-family:Cinzel,serif;font-size:15px;color:var(--gold);margin-right:auto}
+.hud .who small{display:block;color:var(--mut);font:14px "EB Garamond",serif}
+.life{display:flex;align-items:center;gap:6px}
+.life .bar{width:110px;height:10px;border:1px solid var(--line);border-radius:99px;overflow:hidden;background:#2a1a12}
+.life .bar i{display:block;height:100%;background:linear-gradient(90deg,#8e2a20,var(--blood));transition:width .4s}
+.attr{color:var(--mut)}
+.attr b{color:var(--ink)}
+.hb{border:1px solid var(--line);background:transparent;border-radius:6px;padding:4px 10px;cursor:pointer;color:var(--gold);min-height:36px}
+.hb:hover{background:rgba(224,177,90,.12)}
+main{max-width:860px;margin:0 auto;padding:24px max(3vw,12px) 80px}
+.scene{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,4vw,36px);box-shadow:0 10px 40px rgba(0,0,0,.5);animation:in .8s ease}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+@media(prefers-reduced-motion:reduce){.scene,.ln{animation:none!important;transition:none!important}}
+.scene img.art{display:block;width:100%;max-height:52vh;object-fit:cover;border-radius:10px;margin:0 0 18px;box-shadow:0 0 22px rgba(166,124,0,.35)}
+h1{font-family:Cinzel,serif;color:var(--gold);font-size:clamp(24px,4.5vw,36px);line-height:1.15;margin:0 0 14px;text-wrap:balance}
+.ln{opacity:0;transition:opacity 1s ease;margin:0 0 12px}
+.ln.on{opacity:1}
+.note{border-left:3px solid var(--blood);background:rgba(208,73,59,.12);padding:8px 12px;margin:0 0 14px;border-radius:0 6px 6px 0}
+.note.good{border-color:var(--ok);background:rgba(127,196,106,.12)}
+.say{font-style:italic;color:#fff3d6}
+.opts{display:flex;flex-direction:column;gap:10px;margin-top:22px}
+.opt{text-align:left;border:1px solid #a67c00;background:linear-gradient(145deg,#3d2b1f,#2a1d14);color:#ffe6b3;border-radius:10px;padding:12px 18px;cursor:pointer;min-height:48px;font-size:19px;transition:.2s}
+.opt:hover:not([disabled]){background:linear-gradient(145deg,#5b402d,#3d2b1f);box-shadow:0 0 12px rgba(224,177,90,.4)}
+.opt[disabled]{opacity:.5;cursor:not-allowed}
+.opt small{display:block;color:var(--mut);font-size:15px}
+.opt:focus-visible,.hb:focus-visible,.mk:focus-visible,.node:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.qa{border:1px solid var(--line);border-radius:10px;margin:8px 0;overflow:hidden}
+.qa button{width:100%;text-align:left;background:rgba(92,61,46,.6);border:0;padding:12px 16px;cursor:pointer;color:#fff3c9;font-size:19px;min-height:48px}
+.qa div{padding:12px 16px;background:rgba(0,0,0,.4);display:none}
+.qa.on div{display:block;animation:in .6s}
+.qa.on button{color:var(--gold)}
+/* pergaminho */
+.scroll{background:#e9d3a1;color:#3a2410;border-radius:6px;padding:34px 30px;max-width:460px;margin:0 auto 18px;font-size:22px;line-height:1.5;box-shadow:inset 0 0 40px rgba(120,70,20,.45),0 0 0 6px #6b4423,0 0 0 9px #3a2410;position:relative}
+.scroll::before,.scroll::after{content:"";position:absolute;left:-14px;right:-14px;height:18px;background:#8a5a2b;border-radius:9px;box-shadow:inset 0 -4px 6px rgba(0,0,0,.4)}
+.scroll::before{top:-14px}.scroll::after{bottom:-14px}
+.relic{display:flex;gap:16px;align-items:center;justify-content:center;margin:26px 0 0;color:var(--mut);font-size:17px}
+.relic img{width:96px;border-radius:14px;filter:drop-shadow(0 0 12px rgba(224,177,90,.6))}
+/* mapa da cidade */
+.city{position:relative;max-width:560px;margin:0 auto}
+.city img{width:100%;display:block;border-radius:8px}
+.mk{position:absolute;width:9%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:3px solid var(--gold);background:rgba(224,177,90,.12);cursor:pointer;box-shadow:0 0 0 0 rgba(224,177,90,.7);animation:pulse 2.2s infinite}
+.mk.v{border-color:#7fc46a;animation:none}
+.mk.f{border-color:var(--blood);border-width:4px}
+@keyframes pulse{70%{box-shadow:0 0 0 12px rgba(224,177,90,0)}}
+.legend{position:absolute;left:52.5%;top:74.5%;width:46%;height:24.5%;background:#ead9ab;border-radius:6px;color:#3a2410;font-size:clamp(9px,1.7vw,13.5px);line-height:1.28;padding:1.2% 2%;overflow:hidden;box-shadow:0 0 10px #ead9ab}
+.places{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:16px}
+.places .opt{font-size:17px;padding:8px 12px;min-height:44px}
+/* mapa do mundo */
+.world{width:100%;height:auto;display:block;background:#e3cf9f;border-radius:10px;box-shadow:inset 0 0 50px rgba(110,70,20,.55)}
+.node{cursor:pointer}
+.node circle{fill:#5b3a1e;stroke:#2b1a0b;stroke-width:3}
+.node.on circle{fill:#b3362b}
+.node.lock{cursor:not-allowed;opacity:.35}
+.node.here circle{fill:#e0b15a}
+.node text{font:700 20px Cinzel,serif;fill:#2b1a0b}
+/* modal */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.ov.show{display:flex}
+.box{background:#1b130c;border:1px solid var(--line);border-radius:14px;padding:24px;width:min(520px,100%);max-height:90vh;overflow:auto}
+.box h2{font-family:Cinzel,serif;color:var(--gold);margin:0 0 10px;font-size:24px}
+.die{font:700 64px Cinzel,serif;color:var(--gold);text-align:center;margin:10px 0}
+.res{text-align:center;font-size:22px;margin:0 0 14px}
+.inv li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.inv{list-style:none;padding:0;margin:0}
+.inv small{display:block;color:var(--mut);font-size:15px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#2a1d14;border:1px solid var(--gold);color:var(--ink);padding:10px 18px;border-radius:10px;z-index:60;opacity:0;transition:opacity .4s;pointer-events:none;font-size:18px;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+.cls{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:14px 0}
+.cl{border:2px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;background:rgba(61,43,31,.5);text-align:left}
+.cl.on{border-color:var(--gold);background:rgba(224,177,90,.15)}
+.cl b{font-family:Cinzel,serif;color:var(--gold);font-size:19px;display:block}
+.cl span{font-size:16px;color:var(--mut)}
+input.nm{width:100%;font:inherit;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:#120d08;color:var(--ink)}
+/* abertura */
+.splash{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(5,4,3,.82)}
+.splash img{width:min(300px,62vw);border-radius:12px;box-shadow:0 0 50px rgba(224,177,90,.35);transition:all 2s}
+.intro .ln{font-size:clamp(20px,3vw,26px);text-align:center}
+.intro .logo{width:0;opacity:0;transition:all 2s;display:block;margin:20px auto;border-radius:12px}
+.intro .logo.on{width:min(260px,60vw);opacity:1}
+.credit{font-size:15px;color:var(--mut);margin-top:16px}
+.credit a,.box a{color:var(--gold)}
+.savestate{font-size:15px;color:var(--mut);margin:0 0 12px}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<header class="hud" id="hud" hidden></header>
+<main id="main"></main>
+<div class="ov" id="ov"><div class="box" id="box"></div></div>
+<div class="toast" id="toast"></div>
+<audio id="mus" loop></audio>
+
+<script>
+{
+// ================= SOM =================
+const TRK={amb:'assets/ambiente.mp3',campos:'assets/campos.mp3',viagem:'assets/viagem.mp3',susp:'assets/suspense.mp3'};
+const mus=document.getElementById('mus');let curTrk='',somOn=true;
+const sfxClick=new Audio('assets/clique.mp3'),sfxGrowl=new Audio('assets/rugido.mp3');sfxClick.volume=.5;sfxGrowl.volume=.8;
+function music(k){if(!k||k===curTrk)return;curTrk=k;mus.src=TRK[k];mus.volume=.45;if(somOn)mus.play().catch(()=>{})}
+const click=()=>{if(somOn){sfxClick.currentTime=0;sfxClick.play().catch(()=>{})}};
+const growl=()=>{if(somOn){sfxGrowl.currentTime=0;sfxGrowl.play().catch(()=>{})}};
+
+// ================= ESTADO =================
+const KEY='sagaDeTempos_v1';
+const CLASSES={guerreiro:{n:'Guerreiro',d:'Forte e resistente. Bom para lutar e arrombar.',a:{for:3,agi:1,sab:0},v:14,o:8},
+ ladino:{n:'Ladino',d:'Ágil e silencioso. Bom para escalar e se esgueirar.',a:{for:1,agi:3,sab:0},v:12,o:14},
+ clerigo:{n:'Clérigo',d:'Servo do Deus Sol. Sábio e protegido pela fé.',a:{for:1,agi:0,sab:3},v:12,o:8}};
+const ITENS={
+ 'Pedra da Ampulheta':'Morna ao toque. A areia entalhada parece se mover.',
+ 'Poção de Cura':'Recupera 5 de vida. Clique em Usar.',
+ 'Espada de Aço':'+2 em testes de Força.',
+ 'Corda':'+2 em testes de Agilidade para escalar.',
+ 'Armadura de Couro':'Reduz em 1 todo dano recebido.',
+ 'Tocha Arcana':'+3 contra criaturas de pedra.',
+ 'Cavalo':'Viagens mais seguras e rápidas.',
+ 'Bênção do Deus Sol':'Proteção divina contra magia profana.',
+ 'Palavras Antigas':'Versos esquecidos ensinados por Foxworth.',
+ 'Amuleto de Daimon':'Símbolo dos cultistas. Serve de disfarce e de prova.',
+ 'Chave de Osso':'Tirada do sacerdote de El.',
+ 'Pedra de Sangue':'A relíquia rubra do Pico da Gárgula.'};
+const blank=()=>({nome:'',cls:'',a:{for:0,agi:0,sab:0},v:10,vm:10,o:0,it:[],rep:0,f:{},cena:'campos',check:null,note:null});
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+const AVENTURA='saga-de-tempos';
+const SUPABASE_URL="https://baoquuhwoqftboziight.supabase.co";
+const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJhb3F1dWh3b3FmdGJvemlpZ2h0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc0NTE1MjcsImV4cCI6MjEwMzAyNzUyN30.5ut-Gd9OWdy99sX2YnUQPimssfYCbtn0cLjBRERXO-w";
+let sb=null,userId=null,nuvem='off',pushT=0,contaNome='';
+try{if(window.supabase)sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY)}catch(e){sb=null}
+const save=()=>{if(!S)return;S.salvo_em=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+ if(sb&&userId){clearTimeout(pushT);const snap={S,salvo_em:S.salvo_em,fim:S.cena==='gloin'};pushT=setTimeout(()=>pushNuvem(snap),1200)}};
+async function pushNuvem(snap){try{const{error}=await sb.from('rpgsolo_saves').upsert({user_id:userId,aventura:AVENTURA,estado:snap,atualizado_em:snap.salvo_em});nuvem=error?'erro':'ok'}catch(e){nuvem='erro'}}
+async function apagarNuvem(){if(sb&&userId){try{await sb.from('rpgsolo_saves').delete().eq('user_id',userId).eq('aventura',AVENTURA)}catch(e){}}}
+const saveTxt=()=>userId?(nuvem==='erro'?'Não consegui salvar na sua conta agora. O progresso ficou salvo neste navegador.':'Seu progresso é salvo na sua conta'+(contaNome?' ('+esc(contaNome)+')':'')+' e continua em qualquer aparelho.'):'Progresso salvo só neste navegador. <a href="/">Entre no Deck e Dados</a> para salvar na sua conta.';
+async function iniciarConta(){if(!sb)return;try{const{data:{session}}=await sb.auth.getSession();if(!session)return;userId=session.user.id;
+ try{const{data}=await sb.from('profiles').select('name').eq('id',userId).maybeSingle();contaNome=data&&data.name||''}catch(e){}
+ const{data:row}=await sb.from('rpgsolo_saves').select('estado').eq('user_id',userId).eq('aventura',AVENTURA).maybeSingle();
+ const rem=row&&row.estado&&row.estado.S&&row.estado.S.cls?row.estado.S:null,tL=S&&S.salvo_em?Date.parse(S.salvo_em):0,tR=rem&&rem.salvo_em?Date.parse(rem.salvo_em):0;
+ if(rem&&tR>tL&&!(S&&S.cls&&document.querySelector('.scene'))){S=rem;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(document.querySelector('.splash'))splash()}
+ else if(S&&S.cls){nuvem='ok';pushNuvem({S,salvo_em:S.salvo_em||new Date().toISOString(),fim:S.cena==='gloin'})}}catch(e){nuvem='erro'}}
+const has=i=>S.it.includes(i);
+const add=i=>{if(!has(i)){S.it.push(i);toast('🎒 '+i)}};
+const rm=i=>{S.it=S.it.filter(x=>x!==i)};
+const gold=n=>{S.o=Math.max(0,S.o+n);toast((n>0?'+':'')+n+' moedas de ouro')};
+const heal=n=>{S.v=Math.min(S.vm,S.v+n);toast('❤ +'+n+' de vida')};
+function hurt(n){if(has('Armadura de Couro'))n=Math.max(1,n-1);S.v=Math.max(0,S.v-n);toast('💔 −'+n+' de vida');hud();}
+const F=S0=>S.f;
+const note=(t,good)=>{S.note={t,good}};
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200)}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ================= CENAS =================
+// Cada cena: img, music, title, text (lista ou função), opts (lista de escolhas), enter (ao entrar), check (marco para voltar se morrer)
+const ATR={for:'Força',agi:'Agilidade',sab:'Sabedoria'};
+const C={
+campos:{img:'assets/campos.jpg',music:'campos',title:'Campos Limpos',check:1,
+ text:['Você desperta com a luz do amanhecer filtrando pelas nuvens.','A brisa suave dança entre a relva dourada dos Campos Limpos.','A fogueira ao lado ainda solta um fio de fumaça tênue...','E junto dela repousa um pergaminho antigo, lacrado com cera, encostado numa pedra marcada com uma ampulheta.','Você sente que ele carrega algo importante. Talvez o início de tudo...'],
+ opts:[{t:'📜 Abrir o pergaminho',go:'pergaminho'},{t:'🚫 Ignorar o pergaminho',go:'ignorar'}]},
+ignorar:{music:'campos',title:'Você ignorou o pergaminho',
+ text:['Você olha para o pergaminho com desconfiança. Não se lembra de tê-lo conseguido em nenhuma aventura.','Com um suspiro, vira para o lado e volta a dormir...','Mas a pedra da ampulheta começa a brilhar. A areia entalhada escorre para cima, e o sol volta ao ponto em que estava quando você acordou.'],
+ opts:[{t:'⏳ Acordar de novo',go:'campos'}]},
+pergaminho:{music:'campos',title:'O Chamado',type:'scroll',
+ text:['Ao lado do pergaminho, a pedra com a ampulheta entalhada está morna, como se tivesse vida. Algo diz que ela não pode ficar para trás.'],
+ opts:[{t:'Guardar a pedra e seguir para Santo Infante',do:()=>add('Pedra da Ampulheta'),go:'chegada'}]},
+chegada:{img:'assets/casa_chamas.jpg',music:'susp',title:'A Chegada a Santo Infante',check:1,
+ text:['Ao cruzar os portões improvisados da vila murada, o cheiro de fumaça queima suas narinas.','Escombros, cinzas e gritos formam a primeira visão de Santo Infante. Uma cabana de madeira e pedra está parcialmente destruída: o teto desabando, a lateral caída, as chamas consumindo o que resta.','De dentro vem uma voz fina: <span class="say">"Por favor... me tira daqui!"</span>','O calor aumenta. O tempo é curto.'],
+ opts:[{t:'🛡️ Ajudar a criança',go:'resgate'},{t:'🏃 Ignorar e seguir em frente',do:()=>{S.f.crianca='raptada';S.rep--},go:'ignorou'}]},
+ignorou:{music:'amb',title:'O grito que cessou',
+ text:['Você vira as costas e segue pela estrada principal. Atrás de você, o grito para de repente.','Mais tarde, os moradores comentam em voz baixa: quando apagaram o fogo, não havia corpo nas cinzas. A criança simplesmente sumiu.','Alguns olham para você com desprezo. Eles viram que você passou reto.'],
+ opts:[{t:'Ir para o centro da cidade',go:'mapa'}]},
+resgate:{img:'assets/casa_chamas.jpg',music:'susp',title:'A casa está em chamas!',
+ text:['Você corre até a casa. O fogo avança e a estrutura range, ameaçando ruir. A criança grita lá dentro.','Como você vai entrar?'],
+ opts:[{t:'Arrombar a porta da frente',test:{a:'for',dc:20,ok:'resgate_ok',fail:'resgate_porta'}},
+  {t:'Entrar pela janela lateral',test:{a:'agi',dc:7,ok:'resgate_ok',fail:()=>{hurt(2);note('Você corta o braço no vidro quebrado, mas consegue passar.');return'resgate_ok'}}},
+  {t:'Subir pelo telhado quebrado',go:'resgate_fachada'}]},
+resgate_ok:{music:'amb',title:'Você conseguiu!',check:1,enter:()=>{if(!S.f.crianca){S.f.crianca='salva';S.rep+=2}},
+ text:['Você pula pela janela quebrada e, entre a fumaça, encontra um menino encolhido num canto. Você o retira em segurança. Ele tosse e chora, mas está vivo.','Um homem de avental de couro abre caminho entre os moradores: <span class="say">"Tibo! Meu filho!"</span> É <b>Kordak, o coureiro</b>.','Quando o menino abre os olhos, você nota um <b>brilho dourado</b> estranho neles. Por um instante, ele parece enxergar através de você.','<span class="say">"Passe na minha oficina depois, forasteiro. Eu lhe devo uma vida."</span>'],
+ opts:[{t:'Ir para o centro da cidade',go:'mapa'}]},
+resgate_porta:{music:'susp',title:'A porta desabou!',enter:()=>{hurt(2);S.f.crianca='raptada'},
+ text:['Você arromba a porta com o ombro, mas a estrutura enfraquecida não resiste. Parte da casa desaba e bloqueia a entrada.','Você recua com queimaduras leves. O grito da criança para de repente...','Quando o fogo é apagado, não há ninguém nos escombros.'],
+ opts:[{t:'Ir para o centro da cidade',go:'mapa'}]},
+resgate_fachada:{music:'susp',title:'Era uma armadilha!',enter:()=>{growl();hurt(3);S.f.crianca='raptada';S.f.demonio=1},
+ text:['Ao subir pela fachada, a madeira cede e você cai. Um vulto salta da fumaça: um <b>demônio disfarçado de criança</b>, de olhos vermelhos e sorriso torto.','Ele foge pela fumaça carregando algo nos braços: a criança de verdade.','Você escapa por pouco, ferido, com o pressentimento de que algo maligno está se espalhando...'],
+ opts:[{t:'Ir para o centro da cidade',go:'mapa'}]},
+mapa:{music:'amb',type:'city',title:'Cidade de Santo Infante',check:1},
+
+// ---------- casas ----------
+c1:{music:'amb',title:'Torre do Mago Netril',
+ text:()=>['A torre de pedra cheira a pergaminho e cera. <b>Netril</b>, mago da Ordem da Tocha, ergue os olhos de um livro.','<span class="say">"A Ordem da Tocha protege estas terras das criaturas da escuridão há três séculos. Hoje, sobramos eu e o velho Bill, do estábulo."</span>',
+  S.f.runa?'Netril sorri ao ver a pedra da ampulheta: <span class="say">"Lembre-se: ela pode desfazer um único instante. Só um."</span>':'Ele repara no volume no seu bolso. <span class="say">"Essa pedra... posso ver?"</span>'],
+ opts:[{t:'Comprar uma Tocha Arcana (6 ouro)',small:'Luz que paralisa criaturas de pedra',cost:6,need:()=>!has('Tocha Arcana'),do:()=>{add('Tocha Arcana');note('Netril entrega a tocha. "Gárgulas odeiam esta luz."',1)}},
+  {t:'Mostrar a Pedra da Ampulheta e tentar decifrar as runas',need:()=>!S.f.runa&&!S.f.runaTent,test:{a:'sab',dc:11,ok:()=>{S.f.runa=1;note('Juntos, vocês leem as runas: "Quem a carrega pode desfazer um único instante do tempo." A pedra pulsa na sua mão.',1)},fail:()=>{S.f.runaTent=1;note('As runas se embaralham diante dos seus olhos. Netril suspira: "Talvez outro dia."')}}},
+  {t:'Voltar ao mapa',go:'mapa'}]},
+c2:{music:'amb',title:'Estábulo do Vento Oeste',
+ text:['Cheiro de feno e couro. <b>Bill</b>, um velho de barba branca e cicatriz no queixo, escova uma égua tordilha.','<span class="say">"Já fui da Ordem da Tocha, sabia? Hoje só cuido dos bichos. Se vai para o sul, não vá a pé. Os lobos andam estranhos... grandes demais, espertos demais."</span>'],
+ opts:[{t:'Alugar um cavalo (5 ouro)',small:'Ajuda a fugir de perigos na estrada',cost:5,need:()=>!has('Cavalo'),do:()=>{add('Cavalo');note('Bill entrega as rédeas de Ventania, a égua tordilha.',1)}},
+  {t:'Perguntar sobre os lobos',do:()=>note('"Andam em pé às vezes. E tem uns que parecem meio-orcs com chifres. Isso não é coisa de Deus, não."')},
+  {t:'Voltar ao mapa',go:'mapa'}]},
+c3:{music:'amb',title:'Cetel, o Escriba e Clérigo',
+ text:()=>['Numa pequena capela com mesa de escriba, <b>Cetel</b> copia textos sagrados à luz de velas.',S.rep>0?'<span class="say">"Soube o que você fez pelo filho do Kordak. O Deus Sol olha por quem olha pelos pequenos."</span>':'<span class="say">"Seja bem-vindo à casa do Deus Sol, viajante."</span>'],
+ opts:[{t:()=>S.rep>0?'Pedir a Bênção do Deus Sol (grátis)':'Pedir a Bênção do Deus Sol (doar 4 ouro)',small:'Proteção divina contra magia profana',cost:()=>S.rep>0?0:4,need:()=>!has('Bênção do Deus Sol'),do:()=>{add('Bênção do Deus Sol');note('Cetel traça um sol na sua testa com óleo. Um calor suave percorre seu corpo.',1)}},
+  {t:'Pedir que cuide dos seus ferimentos (2 ouro)',cost:2,need:()=>S.v<S.vm,do:()=>{heal(S.vm);note('As mãos de Cetel brilham por um instante. Suas feridas fecham.',1)}},
+  {t:'Voltar ao mapa',go:'mapa'}]},
+c4:{music:'amb',title:'Foxworth, o Historiador',
+ text:()=>['Pilhas de livros até o teto. <b>Foxworth</b>, de óculos tortos, fala rápido:','<span class="say">"Minas Hath! A Rona da Morte! Os antigos selaram Daimon lá com versos que ninguém lembra mais... ninguém, exceto eu."</span>',
+  has('Palavras Antigas')?'Ele recita de novo os versos, só para garantir que você não esqueceu.':'<span class="say">"Mas só ensino a quem souber responder: corro sem pernas, curo sem remédio, ninguém me alcança e ninguém me traz de volta. O que sou?"</span>'],
+ opts:()=>has('Palavras Antigas')?[{t:'Voltar ao mapa',go:'mapa'}]:[
+  {t:'"O tempo."',do:()=>{add('Palavras Antigas');note('"Exato! E quem carrega uma ampulheta devia saber." Ele ensina os versos que fecham o portão de ossos.',1)}},
+  {t:'"O rio."',do:()=>note('"Rios voltam na chuva, meu caro. Pense melhor."')},
+  {t:'"O vento."',do:()=>note('"O vento a gente sente. Pense melhor."')},
+  {t:'"A morte."',do:()=>note('"Morte tem cura? Pense melhor!"')},
+  {t:'Voltar ao mapa',go:'mapa'}]},
+c5:{music:'amb',title:'Pousada Lagosta Negra',
+ text:['Lareira acesa, ensopado no fogo. A dona, <b>Mirta</b>, enxuga um copo:','<span class="say">"Dizem que a velha estalagem El, ao sul, fechou faz anos. Mas tem gente que jura ver carroças indo pra lá de madrugada. Carroças com grades."</span>'],
+ opts:[{t:'Descansar e comer (2 ouro)',small:'Recupera toda a vida',cost:2,need:()=>S.v<S.vm,do:()=>{heal(S.vm);note('Uma noite de sono numa cama de verdade. Você acorda renovado.',1)}},{t:'Voltar ao mapa',go:'mapa'}]},
+c8:{music:'amb',title:'Loja da Cidade — Gart Nariz-de-Ferro',
+ text:['Prateleiras com de tudo um pouco. <b>Gart</b>, de nariz amassado por alguma briga antiga, esfrega as mãos:','<span class="say">"Freguês novo! Pra quem vai pro sul, tenho o que precisa."</span>'],
+ opts:[{t:'Poção de Cura (3 ouro)',small:'Recupera 5 de vida quando usada',cost:3,do:()=>{S.it.push('Poção de Cura');toast('🎒 Poção de Cura')}},
+  {t:'Espada de Aço (7 ouro)',small:'+2 em testes de Força',cost:7,need:()=>!has('Espada de Aço'),do:()=>add('Espada de Aço')},
+  {t:'Corda (2 ouro)',small:'+2 para escalar',cost:2,need:()=>!has('Corda'),do:()=>add('Corda')},
+  {t:'Voltar ao mapa',go:'mapa'}]},
+c9:{music:'amb',title:'Oficina de Kordak, o Coureiro',
+ text:()=>S.f.crianca=='salva'?['A oficina cheira a couro curtido. Tibo brinca com retalhos num canto. Kordak aperta sua mão com força.','<span class="say">"Os vizinhos dizem que meu menino tem a luz nos olhos, que é um iluminado. Eu só sei que ele está vivo por sua causa."</span>']
+  :S.f.crianca=='rescatado'?['Tibo corre pela oficina como se nada tivesse acontecido. Kordak não consegue falar; só chora e abraça você.']
+  :['A oficina está fria. Kordak, o coureiro, olha para o nada, com um sapatinho queimado nas mãos.','<span class="say">"Levaram meu Tibo. Se você trouxer meu filho de volta, eu lhe dou a melhor armadura que já fiz."</span>'],
+ opts:()=>[{t:'Receber a armadura de couro',need:()=>S.f.crianca!='raptada'&&!has('Armadura de Couro'),do:()=>{add('Armadura de Couro');note('"Couro de javali, costura dupla. Que ela lhe proteja como você protegeu os meus."',1)}},
+  {t:'Comprar a armadura de couro (6 ouro)',cost:6,need:()=>S.f.crianca=='raptada'&&!has('Armadura de Couro'),do:()=>add('Armadura de Couro')},
+  {t:'Voltar ao mapa',go:'mapa'}]},
+c10:{music:'amb',title:'Fendrick, o Profeta Cego',type:'dialog',
+ text:()=>['Numa casa escura, sem uma única vela, um velho de olhos brancos está sentado. Antes que você diga qualquer coisa, ele fala:','<span class="say">"Finalmente. A ampulheta trouxe você."</span>'],
+ qa:()=>[['Por que você me chamou aqui?','A Terra em breve passará por uma grande provação, e cabe a você tentar impedir a desgraça que se aproxima.'],
+  ['Por que eu?','Você já ouviu falar em destino? A pedra que você carrega não chegou às suas mãos por acaso. A ampulheta escolhe quem a carrega.'],
+  ['Qual é o perigo?','Ao sul, existe um lugar feito para destruir todas as raças. Elfos, anões e clérigos são feitos reféns e oferecidos em sacrifício aos deuses antigos. Ali, sacerdotes negros fazem rituais para despertar um deus profano, e crianças estão sendo raptadas para o sacrifício. Se ele despertar, a morte reinará sobre o mundo inteiro.'],
+  ['Quem é esse deus profano?','Daimon. O primeiro demônio do oitavo círculo do inferno.','growl'],
+  ['Onde fica esse lugar?','Em minha visão, vejo uma antiga estalagem chamada El, ao sul. No caminho, procure o vilarejo de Aslan. Eu imploro, amigo: aceite esta missão. Até hoje nunca errei uma profecia. Quisera o Deus Sol que eu errasse desta vez. Mas o futuro é incerto e pode ser alterado... e o destino de muitos depende de heróis como você.'],
+  ...(S.f.crianca=='salva'?[['E o menino que salvei do incêndio?','Tibo tem a luz. É uma criança iluminada. O incêndio não foi acidente: queriam levá-lo. Você mudou o destino dele. Pode mudar o de outros.']]:[]),
+  ...(S.f.crianca=='raptada'?[['E a criança do incêndio?','Levaram o filho de Kordak. Ele tem a luz, e é por isso que o queriam. Se ainda há esperança, ela está em El.']]:[])],
+ opts:()=>[S.f.missao?{t:'Voltar ao mapa',go:'mapa'}:{t:'⚔️ Aceitar a missão',do:()=>{S.f.missao=1;gold(10);note('Fendrick coloca uma bolsa de moedas na sua mão. "Para o caminho. Agora o mundo inteiro está à sua frente: saia da cidade quando estiver pronto."',1)}}]},
+c11:{music:'amb',title:'Quartel da Guarda — Comandante Sig',
+ text:()=>['Soldados afiam lanças no pátio. O <b>Comandante Sig</b>, de armadura amassada, recebe você de braços cruzados.','<span class="say">"Quinze crianças sumiram na região este ano. Quinze! E o barão manda eu cuidar das cercas."</span>',
+  S.f.guardas?'<span class="say">"Meus dois melhores homens estão prontos para seguir você até El."</span>':'<span class="say">"Sem prova, não posso tirar homens da muralha."</span>'],
+ opts:[{t:'Mostrar o Amuleto de Daimon como prova',need:()=>has('Amuleto de Daimon')&&!S.f.guardas,do:()=>{S.f.guardas=1;note('Sig fica pálido. "Então é verdade." Ele chama Brom e Elsa, dois guardas veteranos. Eles vão com você até El (+2 no ataque).',1)}},
+  {t:'Pedir ajuda com base na sua reputação',need:()=>S.rep>=2&&!S.f.guardas&&!has('Amuleto de Daimon'),do:()=>{S.f.guardas=1;note('"O herói do incêndio, hein? Está bem. Brom e Elsa vão com você até El." (+2 no ataque)',1)}},
+  {t:'Voltar ao mapa',go:'mapa'}]},
+c12:{music:'susp',title:'Ruínas da casa queimada',
+ text:()=>['Restam só vigas pretas e cinzas mornas. A casa onde começou o incêndio.',S.f.ruinas?'Você já vasculhou tudo por aqui.':'Algo nas cinzas parece fora do lugar. Pegadas pequenas... e marcas de garras.'],
+ opts:[{t:'Vasculhar as cinzas com atenção',need:()=>!S.f.ruinas,test:{a:'sab',dc:9,ok:()=>{S.f.ruinas=1;add('Amuleto de Daimon');note('Debaixo de uma viga, você encontra um amuleto de ferro com um olho dentro de um círculo partido em oito: o símbolo de Daimon. O fogo foi provocado.',1)},fail:()=>note('Você remexe as cinzas, mas não encontra nada. Talvez valha olhar de novo com calma.')}},
+  {t:'Voltar ao mapa',go:'mapa'}]},
+c13:{music:'amb',title:'Taberna Dragão Vermelho',
+ text:['Barulho de canecas e risadas. Num canto, marinheiros disputam queda de braço. Num outro, um <b>estranho encapuzado</b> bebe sozinho, observando a porta.'],
+ opts:[{t:'Queda de braço (aposta de 2 ouro)',need:()=>S.o>=2,test:{a:'for',dc:12,ok:()=>{gold(4);note('Você vence com um estalo na mesa! A taberna inteira grita.',1)},fail:()=>{gold(-2);note('Seu braço vai ao tampo. O marinheiro recolhe suas moedas, rindo.')}}},
+  {t:'Seguir o estranho encapuzado quando ele sair',need:()=>!S.f.estranho,test:{a:'agi',dc:11,ok:()=>{S.f.estranho=1;S.f.lua=1;if(!has('Amuleto de Daimon'))add('Amuleto de Daimon');note('Você o segue até um beco e ouve: "As últimas crianças saem de El para a Rona na lua nova." Ele deixa cair um amuleto com o símbolo de Daimon.',1)},fail:()=>{S.f.estranho=1;hurt(3);note('Ele percebe você. Uma lâmina corta seu braço no escuro, e o estranho desaparece.')}}},
+  {t:'Voltar ao mapa',go:'mapa'}]},
+
+// ---------- mundo ----------
+mundo:{music:'viagem',type:'world',title:'Mapa do Mundo'},
+estrada:{music:'susp',title:'Emboscada na estrada',enter:()=>{S.f.estrada=1;growl()},
+ text:()=>['No meio do caminho para o sul, a mata fica silenciosa demais. Olhos amarelos brilham entre as árvores.','Três lobos enormes saem da sombra. Um deles se ergue sobre as patas traseiras. <b>Lobisomens.</b>',has('Cavalo')?'Ventania relincha, pronta para correr.':''],
+ opts:[{t:'Lutar',test:{a:'for',dc:12,ok:()=>{gold(3);note('Você derruba o maior deles e os outros fogem uivando. Entre os ossos da toca, encontra algumas moedas.',1);return'aslan'},fail:()=>{hurt(4);note('As garras rasgam sua pele, mas você consegue afastá-los com fogo e grito.');return'aslan'}}},
+  {t:'Fugir',test:{a:'agi',dc:()=>has('Cavalo')?4:12,ok:()=>{note('Você escapa pela estrada e só para quando avista as lamparinas de Aslan.',1);return'aslan'},fail:()=>{hurt(2);note('Uma mordida pega sua perna antes que você consiga escapar.');return'aslan'}}}]},
+aslan:{music:'viagem',title:'Vilarejo de Aslan',check:1,enter:()=>{S.f.aslan=1},
+ text:['Ao sul de Santo Infante, fora dos mapas comuns, fica o vilarejo de <b>Aslan</b>.','O lugar está tomado pelo luto: lamparinas acesas, silêncio, olhos em lágrimas. O vilarejo chora pelos que morreram... e pelos dois filhos do senhorio local, raptados por criaturas híbridas.'],
+ opts:[{t:'Falar com Razzak, o curandeiro',go:'razzak'},{t:'Abrir o mapa do mundo',go:'mundo'}]},
+razzak:{music:'viagem',title:'Razzak, o Curandeiro Iluminado',type:'dialog',enter:()=>{S.f.razzak=1;if(S.v<S.vm){S.v=S.vm;toast('❤ Razzak cura suas feridas')}},
+ text:['Numa cabana cheia de ervas penduradas, um homem de olhos tão dourados quanto os de Tibo cuida dos feridos. Ele cura suas feridas sem pedir nada.','<span class="say">"Também tenho a luz, forasteiro. Por isso sei o que eles querem."</span>'],
+ qa:()=>[['O que atacou o vilarejo?','Não eram lobos comuns. Eram lobisomens e meio-orcs demoníacos, servos dos sacerdotes negros.'],
+  ['O que o ritual precisa?','Para ressuscitar Daimon, são necessários cinco sacrifícios de crianças iluminadas. O ritual acontecerá na Rona da Morte, em Minas Hath.','growl'],
+  ['Fendrick falou de artefatos...','São dois. O primeiro... você o sente queimando no seu bolso agora. A Pedra da Ampulheta. O segundo é a Pedra de Sangue, que está na testa de uma estátua no Pico da Gárgula. Com os dois, o portão do oitavo círculo se abre.'],
+  ['Como proteger os artefatos?','Os dois só estarão verdadeiramente seguros em Glóin, a vila élfica protegida pela deusa dos elfos, na Muralha Verde.'],
+  ['E os filhos do senhorio?','Foram levados para a velha estalagem El, mais ao sul. Os sacerdotes juntam ali as crianças antes de levá-las para Minas Hath. Talvez ainda dê tempo.']],
+ opts:[{t:'Voltar para Aslan',go:'aslan'},{t:'Abrir o mapa do mundo',go:'mundo'}]},
+el:{music:'susp',title:'A Estalagem El',check:1,
+ text:()=>['A velha estalagem está caindo aos pedaços, mas há luz de velas no porão. Dois cultistas de manto negro vigiam a porta. Carroças com grades estão paradas no pátio.',S.f.guardas?'Brom e Elsa, os guardas de Sig, esperam o seu sinal.':''],
+ opts:[{t:'Entrar disfarçado, mostrando o Amuleto de Daimon',need:()=>has('Amuleto de Daimon'),lock:'Precisa do Amuleto de Daimon',go:'el_dentro',do:()=>note('Os vigias baixam a cabeça diante do amuleto e abrem caminho.',1)},
+  {t:'Entrar sorrateiro pelo porão',test:{a:'agi',dc:13,ok:'el_dentro',fail:()=>{hurt(3);note('Uma tábua range. Um vigia atira um punhal antes de você se esconder de novo.')}}},
+  {t:'Atacar pela porta da frente',small:()=>S.f.guardas?'Com Brom e Elsa: +2':'',test:{a:'for',dc:14,bonus:()=>S.f.guardas?2:0,ok:'el_dentro',fail:()=>{hurt(4);note('Os cultistas resistem e você recua, sangrando.')}}},
+  {t:'Recuar para o mapa do mundo',go:'mundo'}]},
+el_dentro:{music:'susp',title:'O porão de El',
+ text:()=>['No porão, crianças acorrentadas olham para você com esperança. Entre elas, os gêmeos do senhorio de Aslan'+(S.f.crianca=='raptada'?' e um menino de olhos dourados: <b>Tibo, o filho de Kordak</b>':'')+'.','Diante delas, um <b>sacerdote negro</b> ergue uma adaga curva e sorri: <span class="say">"Três já seguiram para a Rona. Com estes, completamos os cinco."</span>'],
+ opts:[{t:'Enfrentar o sacerdote',test:{a:'for',dc:12,bonus:()=>S.f.guardas?2:0,ok:'el_fim',fail:()=>{hurt(3);note('A adaga dele brilha com fogo negro e queima seu ombro.')}}},
+  {t:'Rezar e quebrar o feitiço dele',test:{a:'sab',dc:12,bonus:()=>has('Bênção do Deus Sol')?3:0,ok:'el_fim',fail:()=>{hurt(3);note('As palavras dele abafam as suas. Uma dor gelada atravessa seu peito.')}}}]},
+el_fim:{music:'viagem',title:'Crianças libertas',check:1,enter:()=>{S.f.el=1;add('Chave de Osso');if(S.f.crianca=='raptada'){S.f.crianca='rescatado';S.rep+=2}},
+ text:()=>['O sacerdote cai e a vela negra se apaga sozinha. Das vestes dele cai uma <b>chave feita de osso</b>.','Você quebra as correntes. As crianças são levadas de volta a Aslan'+(S.f.guardas?' pelos guardas Brom e Elsa':' numa das carroças')+(S.f.crianca=='rescatado'?', e Tibo vai junto, a caminho dos braços do pai.':'.'),'Mas três crianças iluminadas já foram levadas para Minas Hath. O ritual ainda pode acontecer.'],
+ opts:[{t:'Abrir o mapa do mundo',go:'mundo'}]},
+pico:{music:'susp',title:'Pico da Gárgula',check:1,
+ text:()=>S.f.pedra?['As gárgulas estão de volta ao lugar, imóveis. A testa da grande estátua está vazia.']:['Você sobe pelos penhascos íngremes até o Pico da Gárgula, onde estátuas monstruosas vigiam o mundo desde os tempos antigos.','No centro, uma enorme estátua de pedra. Na testa dela brilha a relíquia: a <b>Pedra de Sangue</b>.','Mas os guardiões alados despertam. As gárgulas ganham vida ao sentir sua presença...'],
+ enter:()=>{if(!S.f.pedra)growl()},
+ opts:()=>S.f.pedra?[{t:'Abrir o mapa do mundo',go:'mundo'}]:[
+  {t:'Lutar contra as gárgulas',small:()=>has('Tocha Arcana')?'Com a Tocha Arcana: +3':'',test:{a:'for',dc:14,bonus:()=>has('Tocha Arcana')?3:0,ok:()=>{S.f.pedra=1;add('Pedra de Sangue');note('As gárgulas se quebram em pedaços. Você arranca a Pedra de Sangue da testa da estátua: ela pulsa como um coração.',1)},fail:()=>{hurt(3);note('Garras de pedra jogam você contra a rocha.')}}},
+  {t:'Recuperar a pedra sorrateiramente',small:()=>has('Corda')?'Com a Corda: +2':'',test:{a:'agi',dc:13,bonus:()=>has('Corda')?2:0,ok:()=>{S.f.pedra=1;add('Pedra de Sangue');note('Você escala pelas costas da estátua, pega a pedra e desce antes que as gárgulas entendam o que aconteceu.',1)},fail:()=>{hurt(2);note('Você escorrega e as gárgulas mergulham na sua direção.')}}},
+  {t:'Fugir',go:'mundo'}]},
+minas:{music:'susp',title:'Minas Hath — A Rona da Morte',check:1,enter:()=>growl(),
+ text:['Você se aproxima de um vale escuro cercado por ruínas antigas e murmúrios do além. A <b>Rona da Morte</b> é um templo sombrio onde, dizem, a alma deixa o corpo antes de cruzar para o outro lado.','Entre ecos e símbolos de sangue, os cultistas preparam o retorno de Daimon. Uma energia pútrida paira no ar, e o chão parece pulsar sob seus pés.','Um <b>portão de ossos</b>, selado por magia negra, guarda a entrada. Não será fácil passar sem proteção divina ou sabedoria antiga...'],
+ opts:[{t:'Invocar a Bênção do Deus Sol',need:()=>has('Bênção do Deus Sol')||S.cls=='clerigo',lock:'Precisa da Bênção do Deus Sol (Cetel)',go:'rona',do:()=>note('A luz do sol brota das suas mãos e os ossos do portão viram pó.',1)},
+  {t:'Recitar as Palavras Antigas',need:()=>has('Palavras Antigas'),lock:'Precisa das Palavras Antigas (Foxworth)',go:'rona',do:()=>note('Os versos de Foxworth ecoam no vale. O selo se desfaz como fumaça.',1)},
+  {t:'Usar a Chave de Osso',need:()=>has('Chave de Osso'),lock:'Precisa da Chave de Osso (El)',go:'rona',do:()=>note('A chave encaixa numa fenda entre os crânios. O portão se abre rangendo.',1)},
+  {t:'Forçar o portão',test:{a:'for',dc:16,ok:'rona',fail:()=>{hurt(4);note('A magia negra do portão queima suas mãos.')}}},
+  {t:'Recuar para o mapa do mundo',go:'mundo'}]},
+rona:{music:'susp',title:'O Ritual',check:1,
+ text:()=>['No centro do templo, três crianças de olhos dourados estão deitadas sobre um altar. O <b>Sumo-Sacerdote Malakar</b> ergue os braços e a fumaça toma a forma de chifres enormes.',S.f.pedra?'<span class="say">"Onde está a Pedra de Sangue?!"</span>, ele grita. Sem a relíquia, o ritual vacila. Daimon não consegue abrir os olhos.':'Na testa de uma estátua de Daimon brilha a <b>Pedra de Sangue</b>. Os cultistas chegaram antes de você ao Pico da Gárgula. Na fumaça, dois olhos vermelhos se abrem.',S.f.el?'Faltam duas crianças para completar os cinco sacrifícios, as que você libertou em El.':'Ao lado, mais duas crianças esperam acorrentadas: os gêmeos do senhorio de Aslan.'],
+ enter:()=>growl(),
+ opts:()=>{const hard=S.f.pedra?0:3;return[
+  S.f.runa?{t:'⏳ Usar a Pedra da Ampulheta: desfazer o instante',small:'Netril ensinou o segredo da pedra',go:'final'}:
+  {t:'⏳ Tentar despertar a Pedra da Ampulheta',small:'Você não sabe usar a pedra: teste difícil',test:{a:'sab',dc:16+hard,ok:'final',fail:()=>{hurt(4);note('A pedra esquenta, mas você não sabe despertá-la. Malakar ri e lança fogo negro.')}}},
+  {t:'Atacar o Sumo-Sacerdote',test:{a:'for',dc:14+hard,ok:'final',fail:()=>{hurt(4);note('Malakar desvia e a fumaça de Daimon te arremessa contra uma coluna.')}}},
+  {t:'Libertar as crianças primeiro',test:{a:'agi',dc:13+hard,ok:'final',fail:()=>{hurt(4);note('Cultistas cercam o altar. Você leva um golpe nas costelas.')}}}]}},
+final:{music:'amb',title:'O instante desfeito',check:1,enter:()=>{S.f.final=1;if(!has('Pedra de Sangue')){add('Pedra de Sangue')}},
+ text:()=>['No instante decisivo, a pedra da ampulheta brilha no seu bolso como um pequeno sol. Por um instante, tudo para: a fumaça, as velas, a adaga erguida de Malakar.','A areia entalhada escorre para cima. O ritual se desfaz ao contrário, palavra por palavra, até não ter acontecido. A forma de Daimon se rasga num grito que faz tremer o vale inteiro.','Quando o tempo volta a correr, Malakar é só um velho caído no chão, sem poder nenhum. As crianças acordam e correm até você.',S.f.pedra?'':'Da estátua caída, você recolhe a Pedra de Sangue.','Os dois artefatos estão nas suas mãos. Agora só existe um lugar onde eles estarão seguros.'],
+ opts:[{t:'🌿 Levar os artefatos a Glóin, na Muralha Verde',go:'gloin'}]},
+gloin:{music:'amb',img:'assets/fundo.jpg',title:'Glóin, na Muralha Verde',
+ text:()=>['Depois de dias de viagem, as torres de Glóin surgem entre as árvores, douradas pelo pôr do sol. Os elfos recebem você em silêncio, com respeito.','A sacerdotisa da deusa dos elfos guarda a Pedra de Sangue e a Pedra da Ampulheta num cofre de raízes vivas. <span class="say">"Enquanto a Muralha Verde existir, ninguém as tocará."</span>',
+  S.f.crianca=='salva'||S.f.crianca=='rescatado'?'Semanas depois, chega uma carta de Santo Infante: Tibo aprendeu a escrever. Ele desenhou uma ampulheta e assinou com letras tortas.':'Em Santo Infante, Kordak nunca mais abriu a oficina. Algumas perdas nem a ampulheta consegue desfazer.',
+  'Fendrick, o profeta cego, sorri sozinho na casa escura. <span class="say">"Pela primeira vez, eu errei."</span>','<b>Fim do Capítulo I.</b> A Saga de Tempos continua...'],
+ opts:[{t:'🔁 Jogar novamente',do:()=>novo()}]},
+morte:{music:'amb',title:'A areia volta a subir',
+ text:['Sua visão escurece. O chão vem ao seu encontro...','Mas, no seu bolso, a Pedra da Ampulheta queima como brasa. A areia entalhada para de cair e começa a subir.','O mundo se desfaz em grãos dourados e se refaz num momento anterior.'],
+ opts:[{t:'⏳ Voltar ao último marco',do:()=>voltar()}]}
+};
+
+// ================= MOTOR =================
+const val=(x,...a)=>typeof x=='function'?x(...a):x;
+function go(id){if(!C[id])id='mapa';S.cena=id;const c=C[id];S.lugar=c.title;
+ if(c.enter)c.enter();
+ if(S.v<=0&&id!=='morte'){S.cena='morte';return render()}
+ if(c.check){const snap=JSON.parse(JSON.stringify(S));snap.check=null;snap.note=null;S.check=snap}
+ save();render();window.scrollTo({top:0,behavior:'smooth'})}
+function voltar(){if(S.check){const k=S.check;S=JSON.parse(JSON.stringify(k));S.check=k;S.v=Math.max(S.v,Math.ceil(S.vm/2));save();render()}else novo()}
+function novo(){try{localStorage.removeItem(KEY)}catch(e){}apagarNuvem();S=null;splash()}
+
+function hud(){const h=document.getElementById('hud');if(!S||!S.cls){h.hidden=true;return}h.hidden=false;
+ h.innerHTML=`<div class="who">${esc(S.nome)}<small>${CLASSES[S.cls].n}</small></div>
+ <div class="life" title="Vida"><span>❤</span><span class="bar"><i style="width:${S.v/S.vm*100}%"></i></span><span>${S.v}/${S.vm}</span></div>
+ <div title="Ouro">🪙 ${S.o}</div>
+ <div class="attr">Força <b>${S.a.for}</b> · Agilidade <b>${S.a.agi}</b> · Sabedoria <b>${S.a.sab}</b></div>
+ <button class="hb" type="button" id="hInv">🎒 Mochila</button><button class="hb" type="button" id="hMenu">⏳ Menu</button>`;
+ document.getElementById('hInv').onclick=inv;document.getElementById('hMenu').onclick=menu}
+
+function render(){hud();const c=C[S.cena];music(c.music);const m=document.getElementById('main');
+ if(c.type=='city')return city(m,c);if(c.type=='world')return world(m,c);
+ const lines=val(c.text,S)||[];let h=`<section class="scene">${c.img?`<img class="art" src="${c.img}" alt="">`:''}<h1>${c.title}</h1>`;
+ if(S.note)h+=`<p class="note ${S.note.good?'good':''}">${S.note.t}</p>`;
+ if(c.type=='scroll')h+=`<div class="scroll">Aventureiro,<br>venha para Santo Infante. Procure por Fendrick, o profeta. Necessitamos de sua ajuda. Logo um grande mal irá se abater sobre todos os povos. E somente você poderá mudar o destino.</div><div class="relic"><img src="assets/ampulheta.png" alt="Pedra com uma ampulheta entalhada"></div>`;
+ h+=lines.filter(Boolean).map(t=>`<p class="ln">${t}</p>`).join('');
+ if(c.qa)h+=val(c.qa).map((q,i)=>`<div class="qa" data-q="${i}"><button type="button">${esc(q[0])}</button><div>${esc(q[1])}</div></div>`).join('');
+ h+=`<div class="opts" id="opts"></div></section>`;m.innerHTML=h;
+ const qas=c.qa?val(c.qa):[];m.querySelectorAll('.qa').forEach(d=>d.querySelector('button').onclick=()=>{click();d.classList.add('on');if(qas[+d.dataset.q][2]=='growl')growl()});
+ const shown=S.note;S.note=null;
+ const ps=[...m.querySelectorAll('.ln')];let k=0;const fast=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ const step=()=>{if(k<ps.length){ps[k++].classList.add('on');setTimeout(step,fast?0:shown?250:650)}else opts(c)};step()}
+
+function opts(c){const box=document.getElementById('opts');if(!box)return;box.innerHTML='';
+ (val(c.opts)||[]).forEach(o=>{if(o.need&&!o.need()&&!o.lock)return;const ok=!o.need||o.need(),cost=val(o.cost)||0,poor=cost>S.o;
+  const b=document.createElement('button');b.className='opt';b.type='button';
+  const sm=!ok?'🔒 '+o.lock:poor?`Faltam ${cost-S.o} moedas`:o.test?`Teste de ${ATR[o.test.a]}`+(val(o.small)?' · '+val(o.small):''):val(o.small)||'';
+  b.innerHTML=val(o.t)+(sm?`<small>${sm}</small>`:'');b.disabled=!ok||poor;
+  b.onclick=()=>{click();if(cost){S.o-=cost}if(o.test)return roll(o.test);if(o.do)o.do();if(o.go)go(o.go);else if(S.cena&&!o.test){if(S.v<=0)return go('morte');save();render()}};
+  box.appendChild(b)});box.querySelector('.opt')?.scrollIntoView({behavior:'smooth',block:'nearest'})}
+
+function roll(t){const a=t.a,bon=S.a[a]+(a=='for'&&has('Espada de Aço')?2:0)+(val(t.bonus)||0),dc=val(t.dc),d=1+Math.floor(Math.random()*20),tot=d+bon,win=d==20||(tot>=dc&&d!=1);
+ const ov=document.getElementById('ov');document.getElementById('box').innerHTML=`<h2>Teste de ${ATR[a]}</h2><div class="die" id="die">?</div><p class="res" id="rr"></p><button class="opt" type="button" id="rok" hidden style="width:100%">Continuar</button>`;ov.classList.add('show');
+ let n=0;const iv=setInterval(()=>{document.getElementById('die').textContent=1+Math.floor(Math.random()*20);if(++n>12){clearInterval(iv);
+  document.getElementById('die').textContent=d;document.getElementById('rr').innerHTML=`d20 (${d}) + ${bon} = <b>${tot}</b> · precisava de ${dc}<br><b style="color:${win?'var(--ok)':'var(--blood)'}">${d==20?'Acerto crítico!':d==1?'Falha crítica!':win?'Sucesso!':'Falhou...'}</b>`;
+  const r=document.getElementById('rok');r.hidden=false;r.focus();r.onclick=()=>{click();ov.classList.remove('show');const out=win?t.ok:t.fail;const dest=typeof out=='function'?out():out;if(S.v<=0)return go('morte');if(dest)go(dest);else{save();render()}}}},70)}
+
+// ---------- mapa da cidade ----------
+const CASAS=[[1,'Torre do Mago Netril (Ordem da Tocha)',17.6,31.9],[2,'Estábulo do Vento Oeste — Bill',42.2,28],[3,'Cetel, o Escriba e Clérigo',27.5,43.1],[4,'Foxworth, o Historiador',75.8,31.6],[5,'Pousada Lagosta Negra',80.1,43.1],[8,'Loja da Cidade — Gart Nariz-de-Ferro',81.8,20],[9,'Kordak, o Coureiro',58.4,54.7],[10,'Fendrick, o Profeta Cego',60.5,42.6],[11,'Quartel da Guarda — Comandante Sig',32,57.6],[12,'Ruínas da casa queimada',26.4,85.9],[13,'Taberna Dragão Vermelho',60,67.9]];
+function city(m,c){const vis=S.f.vis||(S.f.vis={});
+ m.innerHTML=`<section class="scene"><h1>${c.title}</h1>${S.note?`<p class="note ${S.note.good?'good':''}">${S.note.t}</p>`:''}<p>${S.f.missao?'Explore a cidade e prepare-se. Quando estiver pronto, saia pelo portão sul.':'Fendrick, o profeta, mora na casa <b>10</b>. Clique num lugar do mapa para visitar.'}</p>
+ <div class="city"><img src="assets/mapa_santo_infante.jpg" alt="Mapa ilustrado de Santo Infante com casas numeradas">
+ <div class="legend">${CASAS.map(x=>`${x[0]}. ${x[1]}`).join('<br>')}</div>
+ ${CASAS.map(x=>`<button class="mk ${vis[x[0]]?'v':''} ${x[0]==10&&!S.f.missao?'f':''}" type="button" style="left:${x[2]}%;top:${x[3]}%" data-c="${x[0]}" title="${x[1]}" aria-label="${x[0]}. ${x[1]}"></button>`).join('')}</div>
+ <div class="places">${CASAS.map(x=>`<button class="opt" type="button" data-c="${x[0]}">${vis[x[0]]?'✓ ':''}${x[0]}. ${x[1]}</button>`).join('')}</div>
+ <div class="opts"><button class="opt" type="button" id="sair" ${S.f.missao?'':'disabled'}>🗺️ Sair pelo portão sul (mapa do mundo)<small>${S.f.missao?'A missão espera por você':'🔒 Fale primeiro com Fendrick (casa 10)'}</small></button></div></section>`;
+ S.note=null;m.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{click();vis[b.dataset.c]=1;go('c'+b.dataset.c)});
+ document.getElementById('sair').onclick=()=>{click();go('mundo')}}
+
+// ---------- mapa do mundo ----------
+const LUG=[['santo','Santo Infante',150,140,()=>1,'mapa'],['aslan','Aslan',330,300,()=>S.f.missao,()=>S.f.estrada?'aslan':'estrada'],['el','Estalagem El',250,470,()=>S.f.razzak,'el'],['pico','Pico da Gárgula',560,250,()=>S.f.razzak,'pico'],['minas','Minas Hath',520,560,()=>S.f.el,'minas'],['gloin','Glóin',720,110,()=>S.f.final,'gloin']];
+function world(m,c){const here={mapa:'santo',aslan:'aslan',estrada:'aslan',el:'el',pico:'pico',minas:'minas',gloin:'gloin'}[S.f.ult]||'santo';
+ const P=Object.fromEntries(LUG.map(l=>[l[0],l]));const road=(a,b)=>`<path d="M${P[a][2]} ${P[a][3]} Q${(P[a][2]+P[b][2])/2+40} ${(P[a][3]+P[b][3])/2-30} ${P[b][2]} ${P[b][3]}" stroke="#7a5230" stroke-width="4" stroke-dasharray="10 8" fill="none"/>`;
+ m.innerHTML=`<section class="scene"><h1>${c.title}</h1>${S.note?`<p class="note ${S.note.good?'good':''}">${S.note.t}</p>`:''}<p>Escolha o seu destino. Lugares escurecidos ainda não são conhecidos.</p>
+ <svg class="world" viewBox="0 0 860 660" role="group" aria-label="Mapa do mundo">
+ <text x="40" y="60" style="font:700 30px Cinzel,serif;fill:#5b3a1e">Terras do Sul</text>
+ <path d="M640 40 C700 90 820 60 840 150 L840 30 Z" fill="#6f8a4a" opacity=".55"/><text x="690" y="70" style="font:italic 18px 'EB Garamond',serif;fill:#2f4a1a">Muralha Verde</text>
+ <path d="M470 600 C520 520 600 520 640 620 Z" fill="#5a4636" opacity=".45"/>
+ <path d="M520 300 l30 -60 l30 60 Z M560 300 l25 -45 l25 45 Z" fill="#7b6a58" opacity=".6"/>
+ ${road('santo','aslan')}${road('aslan','el')}${road('aslan','pico')}${road('el','minas')}${road('pico','minas')}${road('santo','gloin')}
+ ${LUG.map(l=>{const on=!!l[4]();return `<g class="node ${on?'':'lock'} ${l[0]==here?'here':''}" tabindex="${on?0:-1}" role="button" aria-label="${l[1]}${on?'':' (bloqueado)'}" data-w="${l[0]}"><circle cx="${l[2]}" cy="${l[3]}" r="16"/><text x="${l[2]+24}" y="${l[3]+7}">${on?l[1]:'???'}</text></g>`}).join('')}
+ <g transform="translate(770 560)"><circle r="40" fill="none" stroke="#5b3a1e" stroke-width="2"/><path d="M0 -36 L8 0 L0 36 L-8 0Z" fill="#5b3a1e"/><text y="-44" text-anchor="middle" style="font:700 16px Cinzel,serif;fill:#5b3a1e">N</text></g>
+ </svg>
+ <div class="places">${LUG.map(l=>{const on=!!l[4]();return `<button class="opt" type="button" data-w="${l[0]}" ${on?'':'disabled'}>${on?l[1]:'🔒 Lugar desconhecido'}</button>`}).join('')}</div></section>`;
+ S.note=null;
+ m.querySelectorAll('[data-w]').forEach(b=>{const l=P[b.dataset.w],fn=()=>{if(!l[4]())return;click();S.f.ult=val(l[5]);go(val(l[5]))};b.onclick=fn;b.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();fn()}}})}
+
+// ---------- mochila e menu ----------
+function modal(h){document.getElementById('box').innerHTML=h;document.getElementById('ov').classList.add('show')}
+const closeM=()=>document.getElementById('ov').classList.remove('show');
+function inv(){click();const cnt={};S.it.forEach(i=>cnt[i]=(cnt[i]||0)+1);
+ modal(`<h2>🎒 Mochila</h2>${S.it.length?`<ul class="inv">${Object.keys(cnt).map(i=>`<li><span>${esc(i)}${cnt[i]>1?' ×'+cnt[i]:''}<small>${ITENS[i]||''}</small></span>${i=='Poção de Cura'?`<button class="hb" type="button" data-use="1">Usar</button>`:''}</li>`).join('')}</ul>`:'<p>Vazia.</p>'}<p style="margin-top:14px"><button class="opt" type="button" id="iX" style="width:100%">Fechar</button></p>`);
+ document.getElementById('iX').onclick=closeM;
+ const u=document.querySelector('[data-use]');if(u)u.onclick=()=>{if(S.v>=S.vm){toast('Sua vida já está cheia.');return}const k=S.it.indexOf('Poção de Cura');S.it.splice(k,1);heal(5);save();hud();inv()}}
+function menu(){click();modal(`<h2>⏳ Menu</h2><p class="savestate">${saveTxt()}</p><div class="opts"><button class="opt" type="button" id="mS">${somOn?'🔇 Desligar som':'🔊 Ligar som'}</button><button class="opt" type="button" id="mN">🔁 Começar uma nova saga</button><button class="opt" type="button" id="mX">Voltar ao jogo</button></div><p style="margin-top:14px;font-size:16px"><a href="/rpgsolo.html">← Todas as aventuras</a> · <a href="/">Deck e Dados</a></p>`);
+ document.getElementById('mS').onclick=()=>{somOn=!somOn;if(somOn)mus.play().catch(()=>{});else mus.pause();menu()};
+ document.getElementById('mN').onclick=()=>{const b=document.getElementById('mN');if(b.dataset.c){closeM();novo()}else{b.dataset.c=1;b.innerHTML='Clique de novo para confirmar<small>O progresso atual será apagado</small>'}};
+ document.getElementById('mX').onclick=closeM}
+
+// ---------- abertura e criação ----------
+function splash(){hud();const m=document.getElementById('main');const cont=S&&S.cls;
+ m.innerHTML=`<div class="splash"><img src="assets/logo.jpg" alt="A Saga de Tempos"><div class="opts" style="width:min(360px,90vw)">${cont?`<button class="opt" type="button" id="sC">▶ Continuar a saga<small>${esc(S.nome)} · ${CLASSES[S.cls].n}</small></button>`:''}<button class="opt" type="button" id="sN">${cont?'Nova saga':'▶ Entrar'}<small>Com som: ligue o volume</small></button></div><p class="credit">Uma aventura de Maicon Kuzer · <a href="/rpgsolo.html">Todas as aventuras</a> · <a href="/">Deck e Dados</a></p></div>`;
+ if(cont)document.getElementById('sC').onclick=()=>{click();render()};
+ document.getElementById('sN').onclick=()=>{S=blank();click();intro()}}
+function intro(){music('amb');const m=document.getElementById('main');
+ const fr=['Em um mundo onde o tempo e o destino se entrelaçam...','como os fios de uma ampulheta sagrada...','um herói desperta.','Sua jornada moldará o passado...','... o presente...','... e o que ainda está por vir.'];
+ m.innerHTML=`<section class="scene intro">${fr.map(f=>`<p class="ln">${f}</p>`).join('')}<img class="logo" src="assets/logo.jpg" alt="A Saga de Tempos"><div class="opts" id="io" style="align-items:center"></div></section>`;
+ const ps=[...m.querySelectorAll('.ln')];let k=0;let skip=false;
+ const fim=()=>{ps.forEach(p=>p.classList.add('on'));m.querySelector('.logo').classList.add('on');const io=document.getElementById('io');if(io.children.length)return;io.innerHTML='<button class="opt" type="button" id="iGo">Começar a Saga</button>';document.getElementById('iGo').onclick=()=>{click();criar()}};
+ const st=()=>{if(skip)return;if(k<ps.length){ps[k++].classList.add('on');setTimeout(st,2200)}else fim()};st();
+ m.querySelector('.intro').onclick=e=>{if(e.target.id!=='iGo'){skip=true;fim()}}}
+function criar(){let pick='guerreiro';const m=document.getElementById('main');
+ const draw=()=>{m.innerHTML=`<section class="scene"><h1>Quem é você, viajante?</h1><label for="nm">Seu nome</label><input class="nm" id="nm" autocomplete="off" maxlength="24" value="${esc(S.nome)}"><p style="margin:18px 0 0">Escolha seu caminho:</p>
+  <div class="cls">${Object.entries(CLASSES).map(([k,c])=>`<button class="cl ${k==pick?'on':''}" type="button" data-k="${k}"><b>${c.n}</b><span>${c.d}<br>Força ${c.a.for} · Agilidade ${c.a.agi} · Sabedoria ${c.a.sab}<br>Vida ${c.v} · Ouro ${c.o}</span></button>`).join('')}</div>
+  <p class="note good" style="font-size:17px">Nos testes, você rola um dado de 20 lados e soma o atributo. Se morrer, a ampulheta volta o tempo até o último marco.</p>
+  <div class="opts"><button class="opt" type="button" id="cGo">Partir</button></div></section>`;
+  m.querySelectorAll('.cl').forEach(b=>b.onclick=()=>{S.nome=document.getElementById('nm').value;pick=b.dataset.k;click();draw()});
+  document.getElementById('cGo').onclick=()=>{const n=document.getElementById('nm').value.trim();if(!n){document.getElementById('nm').focus();toast('Digite seu nome');return}
+   const c=CLASSES[pick];Object.assign(S,{nome:n,cls:pick,a:{...c.a},v:c.v,vm:c.v,o:c.o});click();go('campos')}};draw()}
+
+document.getElementById('ov').addEventListener('click',e=>{if(e.target.id==='ov'&&!document.getElementById('rok'))closeM()});
+splash();iniciarConta();
+}
+</script>
+</body>
+</html>
